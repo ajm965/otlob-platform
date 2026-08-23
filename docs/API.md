@@ -219,35 +219,99 @@ PUT /admin/services/{serviceId}
 
 ## 5. Addresses APIs
 
+All address routes are scoped to the offline customer (`offline-customer`) until authentication is enabled.
+
 ### 5.1 List my addresses
 
 ```http
-GET /addresses
+GET /v1/addresses
+```
+
+**Response `200`:**
+
+```json
+{
+  "data": {
+    "items": [
+      {
+        "id": "addr-001",
+        "marketId": "sa",
+        "countryCode": "SA",
+        "userId": "offline-customer",
+        "label": "المنزل",
+        "line1": "حي النرجس، شارع الأمير سلطان",
+        "line2": null,
+        "city": "الرياض",
+        "region": "منطقة الرياض",
+        "postalCode": "12345",
+        "countryCode": "SA",
+        "location": { "latitude": 24.7136, "longitude": 46.6753 },
+        "isDefault": true,
+        "status": "active"
+      }
+    ],
+    "nextPageToken": null
+  }
+}
 ```
 
 ### 5.2 Create address
 
 ```http
-POST /addresses
+POST /v1/addresses
 ```
 
-### 5.3 Update address
+**Body:**
+
+```json
+{
+  "label": "المنزل",
+  "line1": "حي النرجس، شارع الأمير سلطان",
+  "line2": null,
+  "city": "الرياض",
+  "region": "منطقة الرياض",
+  "postalCode": "12345",
+  "countryCode": "SA",
+  "location": { "latitude": 24.7136, "longitude": 46.6753 },
+  "isDefault": true
+}
+```
+
+**Response:** `201` address
+
+### 5.3 Get address
 
 ```http
-PATCH /addresses/{addressId}
+GET /v1/addresses/{addressId}
 ```
 
-### 5.4 Delete address (soft)
+**Response:** `200` address
+
+### 5.4 Update address
 
 ```http
-DELETE /addresses/{addressId}
+PATCH /v1/addresses/{addressId}
 ```
 
-### 5.5 Set default address
+**Body:** any subset of create fields (`label`, `line1`, `city`, `location`, `isDefault`, ...)
+
+**Response:** `200` address
+
+### 5.5 Delete address (soft)
+
+```http
+DELETE /v1/addresses/{addressId}
+```
+
+Soft-deletes by setting `status` to `archived`. **Response:** `200` `{ "id": "addr-001" }`
+
+### 5.6 Set default address
 
 ```http
 POST /addresses/{addressId}/default
 ```
+
+`[MVP]` Not implemented in this sprint. Use `PATCH` with `"isDefault": true` instead.
 
 ---
 

@@ -3,15 +3,21 @@ import http from 'node:http';
 import { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import {
-  createSeededCategoryRepository,
-  createSeededRequestRepository,
-  createSeededServiceRepository,
+  CreateLocationUseCase,
   CreateRequestUseCase,
+  DeleteLocationUseCase,
+  GetLocationUseCase,
   GetRequestUseCase,
   GetServiceUseCase,
   ListCategorysUseCase,
+  ListLocationsUseCase,
   ListRequestsUseCase,
   ListServicesUseCase,
+  UpdateLocationUseCase,
+  createSeededCategoryRepository,
+  createSeededRequestRepository,
+  createSeededSavedAddressRepository,
+  createSeededServiceRepository,
 } from '@otlob/backend';
 import { loadAppConfig } from '../../config/app_config';
 import { Container } from '../../di/container';
@@ -23,6 +29,7 @@ function createCatalogApp() {
   const config = loadAppConfig({ FIREBASE_PROJECT_ID: 'otlob-test', OTLB_ENV: 'development' });
   const container = new Container();
   const requestRepository = createSeededRequestRepository();
+  const addressRepository = createSeededSavedAddressRepository();
   container.register(tokens.config, config);
   container.register(tokens.logger, new StructuredLogger(config));
   container.register(tokens.listCategoriesUseCase, new ListCategorysUseCase(createSeededCategoryRepository()));
@@ -31,6 +38,11 @@ function createCatalogApp() {
   container.register(tokens.createRequestUseCase, new CreateRequestUseCase(requestRepository));
   container.register(tokens.getRequestUseCase, new GetRequestUseCase(requestRepository));
   container.register(tokens.listRequestsUseCase, new ListRequestsUseCase(requestRepository));
+  container.register(tokens.listAddressesUseCase, new ListLocationsUseCase(addressRepository));
+  container.register(tokens.getAddressUseCase, new GetLocationUseCase(addressRepository));
+  container.register(tokens.createAddressUseCase, new CreateLocationUseCase(addressRepository));
+  container.register(tokens.updateAddressUseCase, new UpdateLocationUseCase(addressRepository));
+  container.register(tokens.deleteAddressUseCase, new DeleteLocationUseCase(addressRepository));
   return createHttpApp(container);
 }
 

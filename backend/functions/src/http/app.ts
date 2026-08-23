@@ -7,18 +7,24 @@ import { errorHandlerMiddleware } from './middleware/error_handler_middleware';
 import { loggingMiddleware } from './middleware/logging_middleware';
 import { notFoundMiddleware } from './middleware/not_found_middleware';
 import { requestIdMiddleware } from './middleware/request_id_middleware';
+import { registerAddressRoutes } from './routes/address_routes';
 import { registerAuthRoutes } from './routes/auth_routes';
 import { registerCatalogRoutes } from './routes/catalog_routes';
 import { registerHealthRoute } from './routes/health_route';
 import { registerRequestRoutes } from './routes/request_routes';
 import { registerVersionRoute } from './routes/version_route';
 import type {
+  ICreateLocationUseCase,
   ICreateRequestUseCase,
+  IDeleteLocationUseCase,
+  IGetLocationUseCase,
   IGetRequestUseCase,
   IGetServiceUseCase,
   IListCategorysUseCase,
+  IListLocationsUseCase,
   IListRequestsUseCase,
   IListServicesUseCase,
+  IUpdateLocationUseCase,
 } from '@otlob/backend';
 
 export function createHttpApp(container: Container): Express {
@@ -38,12 +44,24 @@ export function createHttpApp(container: Container): Express {
   const createRequest = container.resolve<ICreateRequestUseCase>(tokens.createRequestUseCase);
   const getRequest = container.resolve<IGetRequestUseCase>(tokens.getRequestUseCase);
   const listRequests = container.resolve<IListRequestsUseCase>(tokens.listRequestsUseCase);
+  const listAddresses = container.resolve<IListLocationsUseCase>(tokens.listAddressesUseCase);
+  const getAddress = container.resolve<IGetLocationUseCase>(tokens.getAddressUseCase);
+  const createAddress = container.resolve<ICreateLocationUseCase>(tokens.createAddressUseCase);
+  const updateAddress = container.resolve<IUpdateLocationUseCase>(tokens.updateAddressUseCase);
+  const deleteAddress = container.resolve<IDeleteLocationUseCase>(tokens.deleteAddressUseCase);
 
   registerHealthRoute(app, config);
   registerVersionRoute(app, config);
   registerAuthRoutes(app);
   registerCatalogRoutes(app, { listCategories, listServices, getService });
   registerRequestRoutes(app, { createRequest, getRequest, listRequests });
+  registerAddressRoutes(app, {
+    listAddresses,
+    getAddress,
+    createAddress,
+    updateAddress,
+    deleteAddress,
+  });
 
   app.use(notFoundMiddleware);
   app.use(errorHandlerMiddleware(logger));

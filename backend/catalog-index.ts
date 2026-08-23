@@ -29,3 +29,20 @@ export {
   MOCK_CUSTOMER_IDS,
   MOCK_REQUEST_IDS,
 } from './modules/requests/infrastructure/repositories/in_memory_request_repository';
+export { CreateLocationUseCase } from './modules/location/application/use_cases/commands/create_location_use_case';
+export type { ICreateLocationUseCase } from './modules/location/application/use_cases/commands/i_create_location_use_case';
+export { UpdateLocationUseCase } from './modules/location/application/use_cases/commands/update_location_use_case';
+export type { IUpdateLocationUseCase } from './modules/location/application/use_cases/commands/i_update_location_use_case';
+export { DeleteLocationUseCase } from './modules/location/application/use_cases/commands/delete_location_use_case';
+export type { IDeleteLocationUseCase } from './modules/location/application/use_cases/commands/i_delete_location_use_case';
+export { GetLocationUseCase } from './modules/location/application/use_cases/queries/get_location_use_case';
+export type { IGetLocationUseCase } from './modules/location/application/use_cases/queries/i_get_location_use_case';
+export { ListLocationsUseCase } from './modules/location/application/use_cases/queries/list_locations_use_case';
+export type { IListLocationsUseCase } from './modules/location/application/use_cases/queries/i_list_locations_use_case';
+export { toAddressResponse } from './modules/location/application/mappers/address_mapper';
+export {
+  createSeededSavedAddressRepository,
+  InMemorySavedAddressRepository,
+  MOCK_ADDRESS_IDS,
+  MOCK_ADDRESS_USER_IDS,
+} from './modules/location/infrastructure/repositories/in_memory_saved_address_repository';

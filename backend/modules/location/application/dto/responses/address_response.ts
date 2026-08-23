@@ -1,4 +1,15 @@
-import type { EntityIdDto, MarketScopeDto } from '@otlob/core';
+import type { CoordinatesDto, EntityIdDto, MarketScopeDto } from '@otlob/core';
 
-/** Output shape only; no behavior or conversion code is defined. */
-export interface AddressResponse extends EntityIdDto, MarketScopeDto {}
+export interface AddressResponse extends EntityIdDto, MarketScopeDto {
+  readonly userId: string;
+  readonly label: string;
+  readonly line1: string;
+  readonly line2: string | null;
+  readonly city: string;
+  readonly region: string | null;
+  readonly postalCode: string | null;
+  readonly countryCode: string;
+  readonly location: CoordinatesDto | null;
+  readonly isDefault: boolean;
+  readonly status: string;
+}

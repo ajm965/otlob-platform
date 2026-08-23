@@ -23,6 +23,7 @@ export function registerRequestRoutes(app: Express, deps: RequestRouteDependenci
       description: asString(body.description),
       preferredTimeStart: asOptionalIso(body.preferredTimeStart),
       preferredTimeEnd: asOptionalIso(body.preferredTimeEnd),
+      location: asOptionalLocation(body.location),
       title: optionalBodyField(body, 'title'),
       addressId: optionalBodyField(body, 'addressId'),
       budgetMinHalalas: optionalBodyField(body, 'budgetMinHalalas'),
@@ -100,6 +101,25 @@ function asOptionalIso(value: unknown): string | null | undefined {
     return null;
   }
   return typeof value === 'string' ? value : undefined;
+}
+
+function asOptionalLocation(
+  value: unknown,
+): { latitude: number; longitude: number } | null | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (value === null) {
+    return null;
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return undefined;
+  }
+  const record = value as Record<string, unknown>;
+  return {
+    latitude: typeof record.latitude === 'number' ? record.latitude : Number.NaN,
+    longitude: typeof record.longitude === 'number' ? record.longitude : Number.NaN,
+  };
 }
 
 function queryString(value: unknown): string | undefined {

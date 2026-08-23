@@ -4,6 +4,7 @@ import type { AddressId } from '../entities/address_id';
 import type { AddressStatus } from '../enums/address_status';
 
 export interface SavedAddressFilter extends StatusFilter<AddressStatus> {
+  readonly userId?: string;
   readonly marketId?: string;
   readonly countryCode?: string;
 }

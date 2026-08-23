@@ -1,1 +1,1 @@
-export type { CreateAddressRequest } from './address_request';
+export type { CreateAddressRequest, UpdateAddressRequest } from './address_request';

@@ -1,4 +1,5 @@
-import { DateRange } from '@otlob/core';
+import { DateRange, GeoPoint } from '@otlob/core';
+import type { CoordinatesDto } from '@otlob/core';
 import { RequestFailure, RequestId, RequestStatus, ServiceRequest, type IRequestRepository } from '../../../domain';
 import type { CreateRequestRequest, RequestResponse } from '../../dto';
 import { toRequestResponse } from '../../mappers/request_mapper';
@@ -15,6 +16,7 @@ export class CreateRequestUseCase implements ICreateRequestUseCase {
     const marketId = requiredText(input.marketId, 'marketId');
     const countryCode = requiredText(input.countryCode, 'countryCode');
     const preferredWindow = parsePreferredWindow(input.preferredTimeStart, input.preferredTimeEnd);
+    const location = parseLocation(input.location);
     const id = await this.nextRequestId(input.id);
 
     const created = await this.requestRepository.create(
@@ -23,7 +25,7 @@ export class CreateRequestUseCase implements ICreateRequestUseCase {
         serviceId,
         status: RequestStatus.Draft,
         description,
-        location: null,
+        location,
         preferredWindow,
         acceptedOfferId: null,
         bookingId: null,
@@ -112,4 +114,41 @@ function nullableText(value: string | null | undefined): string | null {
   }
   const trimmed = value.trim();
   return trimmed.length === 0 ? null : trimmed;
+}
+
+function parseLocation(location: CoordinatesDto | null | undefined): GeoPoint | null {
+  if (location === undefined || location === null) {
+    return null;
+  }
+
+  const { latitude, longitude } = location;
+  if (!Number.isFinite(latitude)) {
+    throw new RequestFailure('validation_failed', 'latitude out of range', {
+      fields: [{ field: 'location.latitude', code: 'out_of_range' }],
+    });
+  }
+  if (!Number.isFinite(longitude)) {
+    throw new RequestFailure('validation_failed', 'longitude out of range', {
+      fields: [{ field: 'location.longitude', code: 'out_of_range' }],
+    });
+  }
+
+  try {
+    return GeoPoint.create(latitude, longitude);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Invalid location';
+    if (message.includes('latitude')) {
+      throw new RequestFailure('validation_failed', message, {
+        fields: [{ field: 'location.latitude', code: 'out_of_range' }],
+      });
+    }
+    if (message.includes('longitude')) {
+      throw new RequestFailure('validation_failed', message, {
+        fields: [{ field: 'location.longitude', code: 'out_of_range' }],
+      });
+    }
+    throw new RequestFailure('validation_failed', message, {
+      fields: [{ field: 'location', code: 'invalid' }],
+    });
+  }
 }

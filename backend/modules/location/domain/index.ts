@@ -1,3 +1,4 @@
+export { AddressFailure } from './failures/address_failure';
 export { SavedAddress } from './entities/saved_address';
 export { AddressId } from './entities/address_id';
 export { AddressStatus } from './enums/address_status';

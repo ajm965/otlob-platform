@@ -12,7 +12,13 @@ import {
   MOCK_REQUEST_IDS,
   createSeededCategoryRepository,
   createSeededRequestRepository,
+  createSeededSavedAddressRepository,
   createSeededServiceRepository,
+  CreateLocationUseCase,
+  DeleteLocationUseCase,
+  GetLocationUseCase,
+  ListLocationsUseCase,
+  UpdateLocationUseCase,
 } from '@otlob/backend';
 import { loadAppConfig } from '../../config/app_config';
 import { Container } from '../../di/container';
@@ -24,6 +30,7 @@ function createRequestApp() {
   const config = loadAppConfig({ FIREBASE_PROJECT_ID: 'otlob-test', OTLB_ENV: 'development' });
   const container = new Container();
   const requestRepository = createSeededRequestRepository();
+  const addressRepository = createSeededSavedAddressRepository();
   container.register(tokens.config, config);
   container.register(tokens.logger, new StructuredLogger(config));
   container.register(tokens.listCategoriesUseCase, new ListCategorysUseCase(createSeededCategoryRepository()));
@@ -32,6 +39,11 @@ function createRequestApp() {
   container.register(tokens.createRequestUseCase, new CreateRequestUseCase(requestRepository));
   container.register(tokens.getRequestUseCase, new GetRequestUseCase(requestRepository));
   container.register(tokens.listRequestsUseCase, new ListRequestsUseCase(requestRepository));
+  container.register(tokens.listAddressesUseCase, new ListLocationsUseCase(addressRepository));
+  container.register(tokens.getAddressUseCase, new GetLocationUseCase(addressRepository));
+  container.register(tokens.createAddressUseCase, new CreateLocationUseCase(addressRepository));
+  container.register(tokens.updateAddressUseCase, new UpdateLocationUseCase(addressRepository));
+  container.register(tokens.deleteAddressUseCase, new DeleteLocationUseCase(addressRepository));
   return createHttpApp(container);
 }
 
@@ -59,10 +71,13 @@ test('POST /v1/requests creates a deterministic draft from supported fields only
       }),
     });
     assert.equal(created.status, 201);
-    const createdBody = (await created.json()) as { data: { id: string; status: string; description: string } };
+    const createdBody = (await created.json()) as {
+      data: { id: string; status: string; description: string; location: null };
+    };
     assert.equal(createdBody.data.id, 'req-004');
     assert.equal(createdBody.data.status, 'draft');
     assert.equal(createdBody.data.description, 'Kitchen leak');
+    assert.equal(createdBody.data.location, null);
 
     const loaded = await fetch(`${baseUrl}/v1/requests/req-004`);
     assert.equal(loaded.status, 200);
@@ -174,5 +189,68 @@ test('POST /v1/requests without serviceId returns validation_failed', async () =
     assert.equal(response.status, 400);
     const body = (await response.json()) as { error: { code: string } };
     assert.equal(body.error.code, 'validation_failed');
+  });
+});
+
+test('POST /v1/requests persists a valid location', async () => {
+  await withServer(async (baseUrl) => {
+    const created = await fetch(`${baseUrl}/v1/requests`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        serviceId: 'pipe-repair',
+        description: 'Leak with location',
+        location: { latitude: 24.7, longitude: 46.7 },
+      }),
+    });
+    assert.equal(created.status, 201);
+    const createdBody = (await created.json()) as {
+      data: { id: string; location: { latitude: number; longitude: number } | null };
+    };
+    assert.equal(createdBody.data.id, 'req-004');
+    assert.deepEqual(createdBody.data.location, { latitude: 24.7, longitude: 46.7 });
+
+    const loaded = await fetch(`${baseUrl}/v1/requests/req-004`);
+    assert.equal(loaded.status, 200);
+    const loadedBody = (await loaded.json()) as {
+      data: { location: { latitude: number; longitude: number } | null };
+    };
+    assert.deepEqual(loadedBody.data.location, { latitude: 24.7, longitude: 46.7 });
+  });
+});
+
+test('POST /v1/requests rejects invalid latitude and longitude', async () => {
+  await withServer(async (baseUrl) => {
+    const latitudeResponse = await fetch(`${baseUrl}/v1/requests`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        serviceId: 'pipe-repair',
+        description: 'Bad latitude',
+        location: { latitude: 91, longitude: 46.7 },
+      }),
+    });
+    assert.equal(latitudeResponse.status, 400);
+    const latitudeBody = (await latitudeResponse.json()) as {
+      error: { code: string; details: { fields: Array<{ field: string }> } };
+    };
+    assert.equal(latitudeBody.error.code, 'validation_failed');
+    assert.equal(latitudeBody.error.details.fields[0]?.field, 'location.latitude');
+
+    const longitudeResponse = await fetch(`${baseUrl}/v1/requests`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        serviceId: 'pipe-repair',
+        description: 'Bad longitude',
+        location: { latitude: 24.7, longitude: 181 },
+      }),
+    });
+    assert.equal(longitudeResponse.status, 400);
+    const longitudeBody = (await longitudeResponse.json()) as {
+      error: { code: string; details: { fields: Array<{ field: string }> } };
+    };
+    assert.equal(longitudeBody.error.code, 'validation_failed');
+    assert.equal(longitudeBody.error.details.fields[0]?.field, 'location.longitude');
   });
 });

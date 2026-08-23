@@ -1,0 +1,10 @@
+{
+  "name": "@otlob/backend",
+  "version": "0.1.0",
+  "private": true,
+  "main": "dist/catalog-index.js",
+  "types": "dist/catalog-index.d.ts",
+  "dependencies": {
+    "@otlob/core": "file:../otlob-core"
+  }
+}

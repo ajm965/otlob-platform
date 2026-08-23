@@ -157,3 +157,73 @@ test('create rejects documented-but-unmapped fields without persisting', async (
   assert.equal(await repository.count(), 3);
   assert.equal(await repository.findById(RequestId.from('req-004')), null);
 });
+
+test('create persists a valid location as GeoPoint coordinates', async () => {
+  const { create, get } = seededUseCases();
+  const created = await create.execute({
+    customerId: MOCK_CUSTOMER_IDS.offline,
+    serviceId: 'pipe-repair',
+    description: 'Leak with location',
+    marketId: 'sa',
+    countryCode: 'SA',
+    location: { latitude: 24.7, longitude: 46.7 },
+  });
+
+  assert.deepEqual(created.location, { latitude: 24.7, longitude: 46.7 });
+
+  const loaded = await get.execute({ id: created.id });
+  assert.deepEqual(loaded.location, { latitude: 24.7, longitude: 46.7 });
+});
+
+test('create without location stores null', async () => {
+  const { create } = seededUseCases();
+  const created = await create.execute({
+    customerId: MOCK_CUSTOMER_IDS.offline,
+    serviceId: 'pipe-repair',
+    description: 'No location',
+    marketId: 'sa',
+    countryCode: 'SA',
+  });
+
+  assert.equal(created.location, null);
+});
+
+test('create rejects latitude out of range', async () => {
+  const { create } = seededUseCases();
+  await assert.rejects(
+    () =>
+      create.execute({
+        customerId: MOCK_CUSTOMER_IDS.offline,
+        serviceId: 'pipe-repair',
+        description: 'Bad latitude',
+        marketId: 'sa',
+        countryCode: 'SA',
+        location: { latitude: 91, longitude: 46.7 },
+      }),
+    (error: unknown) =>
+      error instanceof RequestFailure &&
+      error.code === 'validation_failed' &&
+      Array.isArray(error.details.fields) &&
+      (error.details.fields as Array<{ field: string }>)[0]?.field === 'location.latitude',
+  );
+});
+
+test('create rejects longitude out of range', async () => {
+  const { create } = seededUseCases();
+  await assert.rejects(
+    () =>
+      create.execute({
+        customerId: MOCK_CUSTOMER_IDS.offline,
+        serviceId: 'pipe-repair',
+        description: 'Bad longitude',
+        marketId: 'sa',
+        countryCode: 'SA',
+        location: { latitude: 24.7, longitude: 181 },
+      }),
+    (error: unknown) =>
+      error instanceof RequestFailure &&
+      error.code === 'validation_failed' &&
+      Array.isArray(error.details.fields) &&
+      (error.details.fields as Array<{ field: string }>)[0]?.field === 'location.longitude',
+  );
+});
