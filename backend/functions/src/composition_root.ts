@@ -44,7 +44,10 @@ export function createCompositionRoot(env: NodeJS.ProcessEnv = process.env): Com
   container.register(tokens.listCategoriesUseCase, new ListCategorysUseCase(categoryRepository));
   container.register(tokens.listServicesUseCase, new ListServicesUseCase(serviceRepository));
   container.register(tokens.getServiceUseCase, new GetServiceUseCase(serviceRepository));
-  container.register(tokens.createRequestUseCase, new CreateRequestUseCase(requestRepository));
+  container.register(
+    tokens.createRequestUseCase,
+    new CreateRequestUseCase(requestRepository, addressRepository),
+  );
   container.register(tokens.getRequestUseCase, new GetRequestUseCase(requestRepository));
   container.register(tokens.listRequestsUseCase, new ListRequestsUseCase(requestRepository));
   container.register(tokens.listAddressesUseCase, new ListLocationsUseCase(addressRepository));

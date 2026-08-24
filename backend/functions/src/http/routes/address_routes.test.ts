@@ -30,12 +30,16 @@ function createAddressApp() {
   const config = loadAppConfig({ FIREBASE_PROJECT_ID: 'otlob-test', OTLB_ENV: 'development' });
   const container = new Container();
   const addressRepository = createSeededSavedAddressRepository();
+  const requestRepository = createSeededRequestRepository();
   container.register(tokens.config, config);
   container.register(tokens.logger, new StructuredLogger(config));
   container.register(tokens.listCategoriesUseCase, new ListCategorysUseCase(createSeededCategoryRepository()));
   container.register(tokens.listServicesUseCase, new ListServicesUseCase(createSeededServiceRepository()));
   container.register(tokens.getServiceUseCase, new GetServiceUseCase(createSeededServiceRepository()));
-  container.register(tokens.createRequestUseCase, new CreateRequestUseCase(createSeededRequestRepository()));
+  container.register(
+    tokens.createRequestUseCase,
+    new CreateRequestUseCase(requestRepository, addressRepository),
+  );
   container.register(tokens.getRequestUseCase, new GetRequestUseCase(createSeededRequestRepository()));
   container.register(tokens.listRequestsUseCase, new ListRequestsUseCase(createSeededRequestRepository()));
   container.register(tokens.listAddressesUseCase, new ListLocationsUseCase(addressRepository));

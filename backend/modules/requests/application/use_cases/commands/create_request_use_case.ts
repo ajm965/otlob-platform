@@ -1,12 +1,20 @@
 import { DateRange, GeoPoint } from '@otlob/core';
 import type { CoordinatesDto } from '@otlob/core';
+import {
+  AddressId,
+  AddressStatus,
+  type ILocationRepository,
+} from '../../../../location/domain';
 import { RequestFailure, RequestId, RequestStatus, ServiceRequest, type IRequestRepository } from '../../../domain';
 import type { CreateRequestRequest, RequestResponse } from '../../dto';
 import { toRequestResponse } from '../../mappers/request_mapper';
 import type { ICreateRequestUseCase } from './i_create_request_use_case';
 
 export class CreateRequestUseCase implements ICreateRequestUseCase {
-  public constructor(private readonly requestRepository: IRequestRepository) {}
+  public constructor(
+    private readonly requestRepository: IRequestRepository,
+    private readonly addressRepository: ILocationRepository,
+  ) {}
 
   public async execute(input: CreateRequestRequest): Promise<RequestResponse> {
     rejectUnsupportedCreateFields(input);
@@ -16,7 +24,7 @@ export class CreateRequestUseCase implements ICreateRequestUseCase {
     const marketId = requiredText(input.marketId, 'marketId');
     const countryCode = requiredText(input.countryCode, 'countryCode');
     const preferredWindow = parsePreferredWindow(input.preferredTimeStart, input.preferredTimeEnd);
-    const location = parseLocation(input.location);
+    const location = await this.resolveLocation(input, customerId);
     const id = await this.nextRequestId(input.id);
 
     const created = await this.requestRepository.create(
@@ -36,6 +44,53 @@ export class CreateRequestUseCase implements ICreateRequestUseCase {
     return toRequestResponse(created);
   }
 
+  private async resolveLocation(
+    input: CreateRequestRequest,
+    customerId: string,
+  ): Promise<GeoPoint | null> {
+    const addressId = nullableText(input.addressId);
+    const hasAddressId = addressId !== null;
+    const hasLocationCoords = input.location !== undefined && input.location !== null;
+
+    if (hasAddressId && hasLocationCoords) {
+      throw new RequestFailure('validation_failed', 'Conflicting fields', {
+        fields: [
+          { field: 'addressId', code: 'mutually_exclusive' },
+          { field: 'location', code: 'mutually_exclusive' },
+        ],
+      });
+    }
+
+    if (hasAddressId) {
+      return this.resolveAddressLocation(addressId, customerId);
+    }
+
+    return parseLocation(input.location);
+  }
+
+  private async resolveAddressLocation(
+    addressId: string,
+    customerId: string,
+  ): Promise<GeoPoint> {
+    const address = await this.addressRepository.findById(AddressId.from(addressId));
+    if (
+      address === null ||
+      address.status !== AddressStatus.Active ||
+      address.userId !== customerId
+    ) {
+      throw new RequestFailure('not_found', 'The requested path was not found.', {
+        addressId,
+      });
+    }
+    if (address.location === null) {
+      throw new RequestFailure('validation_failed', 'Address has no location', {
+        fields: [{ field: 'addressId', code: 'location_required' }],
+        addressId,
+      });
+    }
+    return address.location;
+  }
+
   private async nextRequestId(explicitId: string | undefined): Promise<RequestId> {
     if (explicitId !== undefined && explicitId.trim().length > 0) {
       return RequestId.from(explicitId.trim());
@@ -47,7 +102,6 @@ export class CreateRequestUseCase implements ICreateRequestUseCase {
 
 const UNSUPPORTED_CREATE_FIELDS = [
   'title',
-  'addressId',
   'budgetMinHalalas',
   'budgetMaxHalalas',
   'mediaUrls',

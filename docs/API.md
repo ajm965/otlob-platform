@@ -340,8 +340,38 @@ POST /requests
 }
 ```
 
-Persistable write fields today: `serviceId`, `description`, `preferredTimeStart`, `preferredTimeEnd`.  
-`title`, `addressId`, `budgetMinHalalas`, `budgetMaxHalalas`, and `mediaUrls` remain `[MVP]` (`docs/product/ACCEPTANCE_CRITERIA.md` AC-REQ-01/03). Until the `ServiceRequest` aggregate and Address module persist them, `POST /requests` rejects those keys with `validation_failed` (`docs/DATABASE.md` §18; `docs/engineering/API_STANDARDS.md` §1).
+Persistable write fields today: `serviceId`, `description`, `preferredTimeStart`, `preferredTimeEnd`, and either `addressId` **or** `location` (not both).
+
+**Option A — saved address (preferred when the customer selects a saved address):**
+
+```json
+{
+  "serviceId": "pipe-repair",
+  "description": "Kitchen leak",
+  "addressId": "addr-001"
+}
+```
+
+`addressId` is looked up from the caller's saved addresses (`offline-customer` in this sprint). The address `location` is copied onto `ServiceRequest.location`. **`addressId` is not stored** on the request aggregate and does not appear in `RequestResponse`.
+
+**Option B — direct coordinates (backward compatible):**
+
+```json
+{
+  "serviceId": "pipe-repair",
+  "description": "Kitchen leak",
+  "location": {
+    "latitude": 24.7136,
+    "longitude": 46.6753
+  }
+}
+```
+
+**Mutual exclusion:** sending both `addressId` and a non-null `location` returns `400 validation_failed`.
+
+Unknown `addressId`, another customer's address, or an archived address returns `404 not_found`. An address without coordinates returns `400 validation_failed`.
+
+`title`, `budgetMinHalalas`, `budgetMaxHalalas`, and `mediaUrls` remain `[MVP]` and are rejected with `validation_failed` if supplied.
 
 **Response:** `201` request
 

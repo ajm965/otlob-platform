@@ -35,7 +35,10 @@ function createCatalogApp() {
   container.register(tokens.listCategoriesUseCase, new ListCategorysUseCase(createSeededCategoryRepository()));
   container.register(tokens.listServicesUseCase, new ListServicesUseCase(createSeededServiceRepository()));
   container.register(tokens.getServiceUseCase, new GetServiceUseCase(createSeededServiceRepository()));
-  container.register(tokens.createRequestUseCase, new CreateRequestUseCase(requestRepository));
+  container.register(
+    tokens.createRequestUseCase,
+    new CreateRequestUseCase(requestRepository, addressRepository),
+  );
   container.register(tokens.getRequestUseCase, new GetRequestUseCase(requestRepository));
   container.register(tokens.listRequestsUseCase, new ListRequestsUseCase(requestRepository));
   container.register(tokens.listAddressesUseCase, new ListLocationsUseCase(addressRepository));

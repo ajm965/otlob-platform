@@ -8,11 +8,24 @@ import {
   createSeededRequestRepository,
   MOCK_CUSTOMER_IDS,
 } from '../../infrastructure/repositories/in_memory_request_repository';
+import {
+  createSeededSavedAddressRepository,
+  InMemorySavedAddressRepository,
+  MOCK_ADDRESS_IDS,
+  MOCK_ADDRESS_USER_IDS,
+} from '../../../location/infrastructure/repositories/in_memory_saved_address_repository';
+import {
+  AddressId,
+  AddressStatus,
+  SavedAddress,
+} from '../../../location/domain';
+import { Address } from '@otlob/core';
 
 function seededUseCases() {
   const repository = createSeededRequestRepository();
+  const addressRepository = createSeededSavedAddressRepository();
   return {
-    create: new CreateRequestUseCase(repository),
+    create: new CreateRequestUseCase(repository, addressRepository),
     get: new GetRequestUseCase(repository),
     list: new ListRequestsUseCase(repository),
   };
@@ -126,10 +139,9 @@ test('get requires requestId', async () => {
 
 test('create rejects documented-but-unmapped fields without persisting', async () => {
   const repository = createSeededRequestRepository();
-  const create = new CreateRequestUseCase(repository);
+  const create = new CreateRequestUseCase(repository, createSeededSavedAddressRepository());
   const unsupported: Array<{ field: string; input: Record<string, unknown> }> = [
     { field: 'title', input: { title: 'A title' } },
-    { field: 'addressId', input: { addressId: 'addr-1' } },
     { field: 'budgetMinHalalas', input: { budgetMinHalalas: 1000 } },
     { field: 'budgetMaxHalalas', input: { budgetMaxHalalas: 5000 } },
     { field: 'mediaUrls', input: { mediaUrls: [] } },
@@ -156,6 +168,116 @@ test('create rejects documented-but-unmapped fields without persisting', async (
 
   assert.equal(await repository.count(), 3);
   assert.equal(await repository.findById(RequestId.from('req-004')), null);
+});
+
+test('create resolves addressId to address location without storing addressId', async () => {
+  const { create, get } = seededUseCases();
+  const created = await create.execute({
+    customerId: MOCK_CUSTOMER_IDS.offline,
+    serviceId: 'pipe-repair',
+    description: 'Leak via saved address',
+    marketId: 'sa',
+    countryCode: 'SA',
+    addressId: MOCK_ADDRESS_IDS.home,
+  });
+
+  assert.deepEqual(created.location, { latitude: 24.7136, longitude: 46.6753 });
+  assert.equal('addressId' in created, false);
+
+  const loaded = await get.execute({ id: created.id });
+  assert.deepEqual(loaded.location, { latitude: 24.7136, longitude: 46.6753 });
+  assert.equal('addressId' in loaded, false);
+});
+
+test('create rejects unknown addressId', async () => {
+  const { create } = seededUseCases();
+  await assert.rejects(
+    () =>
+      create.execute({
+        customerId: MOCK_CUSTOMER_IDS.offline,
+        serviceId: 'pipe-repair',
+        description: 'Missing address',
+        marketId: 'sa',
+        countryCode: 'SA',
+        addressId: 'addr-missing',
+      }),
+    (error: unknown) => error instanceof RequestFailure && error.code === 'not_found',
+  );
+});
+
+test('create rejects addressId belonging to another customer', async () => {
+  const { create } = seededUseCases();
+  await assert.rejects(
+    () =>
+      create.execute({
+        customerId: MOCK_CUSTOMER_IDS.offline,
+        serviceId: 'pipe-repair',
+        description: 'Other customer address',
+        marketId: 'sa',
+        countryCode: 'SA',
+        addressId: MOCK_ADDRESS_IDS.otherCustomer,
+      }),
+    (error: unknown) => error instanceof RequestFailure && error.code === 'not_found',
+  );
+});
+
+test('create rejects addressId combined with location', async () => {
+  const { create } = seededUseCases();
+  await assert.rejects(
+    () =>
+      create.execute({
+        customerId: MOCK_CUSTOMER_IDS.offline,
+        serviceId: 'pipe-repair',
+        description: 'Conflict',
+        marketId: 'sa',
+        countryCode: 'SA',
+        addressId: MOCK_ADDRESS_IDS.home,
+        location: { latitude: 24.7, longitude: 46.7 },
+      }),
+    (error: unknown) =>
+      error instanceof RequestFailure &&
+      error.code === 'validation_failed' &&
+      Array.isArray(error.details.fields) &&
+      (error.details.fields as Array<{ field: string }>).some((field) => field.field === 'addressId'),
+  );
+});
+
+test('create rejects addressId when saved address has no location', async () => {
+  const repository = createSeededRequestRepository();
+  const addressRepository = new InMemorySavedAddressRepository([
+    SavedAddress.create(AddressId.from('addr-no-location'), {
+      userId: MOCK_ADDRESS_USER_IDS.offline,
+      label: 'No coords',
+      postal: Address.create({
+        line1: 'Street',
+        city: 'Riyadh',
+        countryCode: 'SA',
+      }),
+      location: null,
+      isDefault: false,
+      status: AddressStatus.Active,
+      marketId: 'sa',
+      countryCode: 'SA',
+    }),
+  ]);
+  const create = new CreateRequestUseCase(repository, addressRepository);
+  await assert.rejects(
+    () =>
+      create.execute({
+        customerId: MOCK_CUSTOMER_IDS.offline,
+        serviceId: 'pipe-repair',
+        description: 'Address without coords',
+        marketId: 'sa',
+        countryCode: 'SA',
+        addressId: 'addr-no-location',
+      }),
+    (error: unknown) =>
+      error instanceof RequestFailure &&
+      error.code === 'validation_failed' &&
+      Array.isArray(error.details.fields) &&
+      (error.details.fields as Array<{ code: string }>)[0]?.code ===
+        'location_required',
+  );
 });
 
 test('create persists a valid location as GeoPoint coordinates', async () => {

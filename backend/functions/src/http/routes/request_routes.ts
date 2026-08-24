@@ -24,8 +24,8 @@ export function registerRequestRoutes(app: Express, deps: RequestRouteDependenci
       preferredTimeStart: asOptionalIso(body.preferredTimeStart),
       preferredTimeEnd: asOptionalIso(body.preferredTimeEnd),
       location: asOptionalLocation(body.location),
+      addressId: asOptionalAddressId(body.addressId),
       title: optionalBodyField(body, 'title'),
-      addressId: optionalBodyField(body, 'addressId'),
       budgetMinHalalas: optionalBodyField(body, 'budgetMinHalalas'),
       budgetMaxHalalas: optionalBodyField(body, 'budgetMaxHalalas'),
       mediaUrls: optionalBodyField(body, 'mediaUrls'),
@@ -120,6 +120,16 @@ function asOptionalLocation(
     latitude: typeof record.latitude === 'number' ? record.latitude : Number.NaN,
     longitude: typeof record.longitude === 'number' ? record.longitude : Number.NaN,
   };
+}
+
+function asOptionalAddressId(value: unknown): string | null | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (value === null) {
+    return null;
+  }
+  return typeof value === 'string' ? value : '';
 }
 
 function queryString(value: unknown): string | undefined {

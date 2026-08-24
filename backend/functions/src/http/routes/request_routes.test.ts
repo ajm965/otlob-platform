@@ -36,7 +36,10 @@ function createRequestApp() {
   container.register(tokens.listCategoriesUseCase, new ListCategorysUseCase(createSeededCategoryRepository()));
   container.register(tokens.listServicesUseCase, new ListServicesUseCase(createSeededServiceRepository()));
   container.register(tokens.getServiceUseCase, new GetServiceUseCase(createSeededServiceRepository()));
-  container.register(tokens.createRequestUseCase, new CreateRequestUseCase(requestRepository));
+  container.register(
+    tokens.createRequestUseCase,
+    new CreateRequestUseCase(requestRepository, addressRepository),
+  );
   container.register(tokens.getRequestUseCase, new GetRequestUseCase(requestRepository));
   container.register(tokens.listRequestsUseCase, new ListRequestsUseCase(requestRepository));
   container.register(tokens.listAddressesUseCase, new ListLocationsUseCase(addressRepository));
@@ -90,7 +93,6 @@ test('POST /v1/requests rejects documented-but-unmapped fields and does not pers
   await withServer(async (baseUrl) => {
     const cases: Array<{ body: Record<string, unknown>; field: string }> = [
       { field: 'title', body: { serviceId: 'pipe-repair', description: 'Kitchen leak', title: 'A title' } },
-      { field: 'addressId', body: { serviceId: 'pipe-repair', description: 'Kitchen leak', addressId: 'addr-1' } },
       {
         field: 'budgetMinHalalas',
         body: { serviceId: 'pipe-repair', description: 'Kitchen leak', budgetMinHalalas: 1000 },
@@ -252,5 +254,77 @@ test('POST /v1/requests rejects invalid latitude and longitude', async () => {
     };
     assert.equal(longitudeBody.error.code, 'validation_failed');
     assert.equal(longitudeBody.error.details.fields[0]?.field, 'location.longitude');
+  });
+});
+
+test('POST /v1/requests resolves addressId to location without storing addressId', async () => {
+  await withServer(async (baseUrl) => {
+    const created = await fetch(`${baseUrl}/v1/requests`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        serviceId: 'pipe-repair',
+        description: 'Leak via saved address',
+        addressId: 'addr-001',
+      }),
+    });
+    assert.equal(created.status, 201);
+    const createdBody = (await created.json()) as {
+      data: {
+        id: string;
+        location: { latitude: number; longitude: number } | null;
+        addressId?: unknown;
+      };
+    };
+    assert.equal(createdBody.data.id, 'req-004');
+    assert.deepEqual(createdBody.data.location, { latitude: 24.7136, longitude: 46.6753 });
+    assert.equal('addressId' in createdBody.data, false);
+
+    const loaded = await fetch(`${baseUrl}/v1/requests/req-004`);
+    assert.equal(loaded.status, 200);
+    const loadedBody = (await loaded.json()) as {
+      data: { location: { latitude: number; longitude: number } | null; addressId?: unknown };
+    };
+    assert.deepEqual(loadedBody.data.location, { latitude: 24.7136, longitude: 46.6753 });
+    assert.equal('addressId' in loadedBody.data, false);
+  });
+});
+
+test('POST /v1/requests rejects addressId and location together', async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/requests`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        serviceId: 'pipe-repair',
+        description: 'Conflict',
+        addressId: 'addr-001',
+        location: { latitude: 24.7, longitude: 46.7 },
+      }),
+    });
+    assert.equal(response.status, 400);
+    const body = (await response.json()) as {
+      error: { code: string; details: { fields: Array<{ field: string }> } };
+    };
+    assert.equal(body.error.code, 'validation_failed');
+    const fields = body.error.details.fields.map((item) => item.field).sort();
+    assert.deepEqual(fields, ['addressId', 'location']);
+  });
+});
+
+test('POST /v1/requests returns not_found for unknown addressId', async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/requests`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        serviceId: 'pipe-repair',
+        description: 'Missing address',
+        addressId: 'addr-missing',
+      }),
+    });
+    assert.equal(response.status, 404);
+    const body = (await response.json()) as { error: { code: string } };
+    assert.equal(body.error.code, 'not_found');
   });
 });

@@ -9,11 +9,12 @@ import {
   MOCK_CUSTOMER_IDS,
   MOCK_REQUEST_IDS,
 } from '../../infrastructure/repositories/in_memory_request_repository';
+import { createSeededSavedAddressRepository } from '../../../location/infrastructure/repositories/in_memory_saved_address_repository';
 
 function seededUseCases() {
   const repository = createSeededRequestRepository();
   return {
-    create: new CreateRequestUseCase(repository),
+    create: new CreateRequestUseCase(repository, createSeededSavedAddressRepository()),
     get: new GetRequestUseCase(repository),
     list: new ListRequestsUseCase(repository),
   };
