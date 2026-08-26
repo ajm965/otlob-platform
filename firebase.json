@@ -1,4 +1,8 @@
 {
+  "firestore": {
+    "rules": "backend/rules/firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
   "functions": [
     {
       "source": "backend/functions",

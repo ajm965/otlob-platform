@@ -1,24 +1,37 @@
 import {
+  CompleteRegistrationUseCase,
   CreateRequestUseCase,
   CreateLocationUseCase,
   DeleteLocationUseCase,
+  FirestoreAuthenticationRepository,
+  FirestoreSavedAddressRepository,
+  GetCurrentUserUseCase,
   GetLocationUseCase,
   GetRequestUseCase,
   GetServiceUseCase,
+  InMemoryAuthenticationRepository,
   ListCategorysUseCase,
   ListLocationsUseCase,
   ListRequestsUseCase,
   ListServicesUseCase,
   UpdateLocationUseCase,
-  createSeededSavedAddressRepository,
   createSeededCategoryRepository,
   createSeededRequestRepository,
+  createSeededSavedAddressRepository,
   createSeededServiceRepository,
+  type ILocationRepository,
 } from '@otlob/backend';
 import { loadAppConfig, type AppConfig } from './config/app_config';
+import {
+  readAddressRepositoryMode,
+  readAuthRepositoryMode,
+  readAuthVerifierMode,
+} from './config/runtime_modes';
 import { Container } from './di/container';
 import { tokens } from './di/tokens';
+import { FirebaseIdTokenVerifier, TestIdTokenVerifier } from './http/auth/id_token_verifier';
 import { initializeFirebaseAdmin } from './infrastructure/firebase/admin_app';
+import { getPlatformFirestore } from './infrastructure/firebase/firestore_client';
 import type { Logger } from './infrastructure/logging/logger';
 import { StructuredLogger } from './infrastructure/logging/structured_logger';
 
@@ -31,16 +44,26 @@ export function createCompositionRoot(env: NodeJS.ProcessEnv = process.env): Com
   const config = loadAppConfig(env);
   const logger: Logger = new StructuredLogger(config);
   const firebaseApp = initializeFirebaseAdmin(config);
+  const firestore = getPlatformFirestore(firebaseApp);
 
   const categoryRepository = createSeededCategoryRepository();
   const serviceRepository = createSeededServiceRepository();
   const requestRepository = createSeededRequestRepository();
-  const addressRepository = createSeededSavedAddressRepository();
+  const addressRepository = createAddressRepository(env, firestore);
+  const authenticationRepository =
+    readAuthRepositoryMode(env) === 'firestore'
+      ? new FirestoreAuthenticationRepository(firestore)
+      : new InMemoryAuthenticationRepository();
+  const idTokenVerifier =
+    readAuthVerifierMode(env) === 'firebase'
+      ? new FirebaseIdTokenVerifier(firebaseApp)
+      : new TestIdTokenVerifier();
 
   const container = new Container();
   container.register(tokens.config, config);
   container.register(tokens.logger, logger);
   container.register(tokens.firebaseApp, firebaseApp);
+  container.register(tokens.idTokenVerifier, idTokenVerifier);
   container.register(tokens.listCategoriesUseCase, new ListCategorysUseCase(categoryRepository));
   container.register(tokens.listServicesUseCase, new ListServicesUseCase(serviceRepository));
   container.register(tokens.getServiceUseCase, new GetServiceUseCase(serviceRepository));
@@ -55,11 +78,28 @@ export function createCompositionRoot(env: NodeJS.ProcessEnv = process.env): Com
   container.register(tokens.createAddressUseCase, new CreateLocationUseCase(addressRepository));
   container.register(tokens.updateAddressUseCase, new UpdateLocationUseCase(addressRepository));
   container.register(tokens.deleteAddressUseCase, new DeleteLocationUseCase(addressRepository));
+  container.register(
+    tokens.completeRegistrationUseCase,
+    new CompleteRegistrationUseCase(authenticationRepository),
+  );
+  container.register(tokens.getCurrentUserUseCase, new GetCurrentUserUseCase(authenticationRepository));
 
   logger.info('platform_bootstrapped', {
     module: 'platform',
     action: 'bootstrap',
+    addressRepository: readAddressRepositoryMode(env),
+    authRepository: readAuthRepositoryMode(env),
+    authVerifier: readAuthVerifierMode(env),
   });
 
   return { container, config };
+}
+
+function createAddressRepository(
+  env: NodeJS.ProcessEnv,
+  firestore: ReturnType<typeof getPlatformFirestore>,
+): ILocationRepository {
+  return readAddressRepositoryMode(env) === 'firestore'
+    ? new FirestoreSavedAddressRepository(firestore)
+    : createSeededSavedAddressRepository();
 }

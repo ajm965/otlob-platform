@@ -2,55 +2,10 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { AddressInfo } from 'node:net';
 import { test } from 'node:test';
-import {
-  CreateLocationUseCase,
-  CreateRequestUseCase,
-  DeleteLocationUseCase,
-  GetLocationUseCase,
-  GetRequestUseCase,
-  GetServiceUseCase,
-  ListCategorysUseCase,
-  ListLocationsUseCase,
-  ListRequestsUseCase,
-  ListServicesUseCase,
-  UpdateLocationUseCase,
-  createSeededCategoryRepository,
-  createSeededRequestRepository,
-  createSeededSavedAddressRepository,
-  createSeededServiceRepository,
-} from '@otlob/backend';
-import { loadAppConfig } from '../../config/app_config';
-import { Container } from '../../di/container';
-import { tokens } from '../../di/tokens';
-import { createHttpApp } from '../app';
-import { StructuredLogger } from '../../infrastructure/logging/structured_logger';
-
-function createCatalogApp() {
-  const config = loadAppConfig({ FIREBASE_PROJECT_ID: 'otlob-test', OTLB_ENV: 'development' });
-  const container = new Container();
-  const requestRepository = createSeededRequestRepository();
-  const addressRepository = createSeededSavedAddressRepository();
-  container.register(tokens.config, config);
-  container.register(tokens.logger, new StructuredLogger(config));
-  container.register(tokens.listCategoriesUseCase, new ListCategorysUseCase(createSeededCategoryRepository()));
-  container.register(tokens.listServicesUseCase, new ListServicesUseCase(createSeededServiceRepository()));
-  container.register(tokens.getServiceUseCase, new GetServiceUseCase(createSeededServiceRepository()));
-  container.register(
-    tokens.createRequestUseCase,
-    new CreateRequestUseCase(requestRepository, addressRepository),
-  );
-  container.register(tokens.getRequestUseCase, new GetRequestUseCase(requestRepository));
-  container.register(tokens.listRequestsUseCase, new ListRequestsUseCase(requestRepository));
-  container.register(tokens.listAddressesUseCase, new ListLocationsUseCase(addressRepository));
-  container.register(tokens.getAddressUseCase, new GetLocationUseCase(addressRepository));
-  container.register(tokens.createAddressUseCase, new CreateLocationUseCase(addressRepository));
-  container.register(tokens.updateAddressUseCase, new UpdateLocationUseCase(addressRepository));
-  container.register(tokens.deleteAddressUseCase, new DeleteLocationUseCase(addressRepository));
-  return createHttpApp(container);
-}
+import { createTestHttpApp } from '../test/test_http_container';
 
 async function withServer(run: (baseUrl: string) => Promise<void>): Promise<void> {
-  const server = http.createServer(createCatalogApp());
+  const server = http.createServer(createTestHttpApp());
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
   try {
@@ -60,7 +15,7 @@ async function withServer(run: (baseUrl: string) => Promise<void>): Promise<void
   }
 }
 
-test('GET /v1/categories returns the deterministic catalog envelope', async () => {
+test('GET /v1/categories returns the deterministic catalog envelope without auth', async () => {
   await withServer(async (baseUrl) => {
     const response = await fetch(`${baseUrl}/v1/categories?activeOnly=true`);
     assert.equal(response.status, 200);
@@ -74,7 +29,7 @@ test('GET /v1/categories returns the deterministic catalog envelope', async () =
   });
 });
 
-test('GET /v1/services filters by categoryId and GET service returns one item', async () => {
+test('GET /v1/services filters by categoryId and GET service returns one item without auth', async () => {
   await withServer(async (baseUrl) => {
     const list = await fetch(`${baseUrl}/v1/services?categoryId=ac&activeOnly=true`);
     assert.equal(list.status, 200);

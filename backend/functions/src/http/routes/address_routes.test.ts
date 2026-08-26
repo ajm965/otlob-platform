@@ -2,56 +2,12 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { AddressInfo } from 'node:net';
 import { test } from 'node:test';
-import {
-  CreateLocationUseCase,
-  CreateRequestUseCase,
-  DeleteLocationUseCase,
-  GetLocationUseCase,
-  GetRequestUseCase,
-  GetServiceUseCase,
-  ListCategorysUseCase,
-  ListLocationsUseCase,
-  ListRequestsUseCase,
-  ListServicesUseCase,
-  MOCK_ADDRESS_IDS,
-  UpdateLocationUseCase,
-  createSeededCategoryRepository,
-  createSeededRequestRepository,
-  createSeededSavedAddressRepository,
-  createSeededServiceRepository,
-} from '@otlob/backend';
-import { loadAppConfig } from '../../config/app_config';
-import { Container } from '../../di/container';
-import { tokens } from '../../di/tokens';
-import { createHttpApp } from '../app';
-import { StructuredLogger } from '../../infrastructure/logging/structured_logger';
-
-function createAddressApp() {
-  const config = loadAppConfig({ FIREBASE_PROJECT_ID: 'otlob-test', OTLB_ENV: 'development' });
-  const container = new Container();
-  const addressRepository = createSeededSavedAddressRepository();
-  const requestRepository = createSeededRequestRepository();
-  container.register(tokens.config, config);
-  container.register(tokens.logger, new StructuredLogger(config));
-  container.register(tokens.listCategoriesUseCase, new ListCategorysUseCase(createSeededCategoryRepository()));
-  container.register(tokens.listServicesUseCase, new ListServicesUseCase(createSeededServiceRepository()));
-  container.register(tokens.getServiceUseCase, new GetServiceUseCase(createSeededServiceRepository()));
-  container.register(
-    tokens.createRequestUseCase,
-    new CreateRequestUseCase(requestRepository, addressRepository),
-  );
-  container.register(tokens.getRequestUseCase, new GetRequestUseCase(createSeededRequestRepository()));
-  container.register(tokens.listRequestsUseCase, new ListRequestsUseCase(createSeededRequestRepository()));
-  container.register(tokens.listAddressesUseCase, new ListLocationsUseCase(addressRepository));
-  container.register(tokens.getAddressUseCase, new GetLocationUseCase(addressRepository));
-  container.register(tokens.createAddressUseCase, new CreateLocationUseCase(addressRepository));
-  container.register(tokens.updateAddressUseCase, new UpdateLocationUseCase(addressRepository));
-  container.register(tokens.deleteAddressUseCase, new DeleteLocationUseCase(addressRepository));
-  return createHttpApp(container);
-}
+import { MOCK_ADDRESS_IDS } from '@otlob/backend';
+import { TEST_AUTH_HEADERS } from '../auth/test_auth';
+import { createTestHttpApp } from '../test/test_http_container';
 
 async function withServer(run: (baseUrl: string) => Promise<void>): Promise<void> {
-  const server = http.createServer(createAddressApp());
+  const server = http.createServer(createTestHttpApp());
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
   try {
@@ -61,9 +17,22 @@ async function withServer(run: (baseUrl: string) => Promise<void>): Promise<void
   }
 }
 
-test('GET /v1/addresses lists only offline customer active addresses', async () => {
+function offlineAuth(extra?: Record<string, string>): Record<string, string> {
+  return { ...TEST_AUTH_HEADERS.offlineCustomer, ...extra };
+}
+
+test('GET /v1/addresses returns 401 without bearer token', async () => {
   await withServer(async (baseUrl) => {
     const response = await fetch(`${baseUrl}/v1/addresses`);
+    assert.equal(response.status, 401);
+    const body = (await response.json()) as { error: { code: string } };
+    assert.equal(body.error.code, 'unauthenticated');
+  });
+});
+
+test('GET /v1/addresses lists only offline customer active addresses', async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/addresses`, { headers: offlineAuth() });
     assert.equal(response.status, 200);
     const body = (await response.json()) as {
       data: { items: Array<{ id: string; label: string }> };
@@ -79,7 +48,9 @@ test('GET /v1/addresses lists only offline customer active addresses', async () 
 
 test('GET /v1/addresses/:id returns one address', async () => {
   await withServer(async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/v1/addresses/${MOCK_ADDRESS_IDS.home}`);
+    const response = await fetch(`${baseUrl}/v1/addresses/${MOCK_ADDRESS_IDS.home}`, {
+      headers: offlineAuth(),
+    });
     assert.equal(response.status, 200);
     const body = (await response.json()) as { data: { id: string; location: { latitude: number } } };
     assert.equal(body.data.id, MOCK_ADDRESS_IDS.home);
@@ -89,7 +60,9 @@ test('GET /v1/addresses/:id returns one address', async () => {
 
 test('GET /v1/addresses/:id returns 404 for unknown ids', async () => {
   await withServer(async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/v1/addresses/missing-address`);
+    const response = await fetch(`${baseUrl}/v1/addresses/missing-address`, {
+      headers: offlineAuth(),
+    });
     assert.equal(response.status, 404);
     const body = (await response.json()) as { error: { code: string } };
     assert.equal(body.error.code, 'not_found');
@@ -100,7 +73,7 @@ test('POST /v1/addresses creates a new address', async () => {
   await withServer(async (baseUrl) => {
     const response = await fetch(`${baseUrl}/v1/addresses`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: offlineAuth({ 'content-type': 'application/json' }),
       body: JSON.stringify({
         label: 'استراحة',
         line1: 'حي الياسمين',
@@ -121,7 +94,7 @@ test('PATCH /v1/addresses/:id updates an address', async () => {
   await withServer(async (baseUrl) => {
     const response = await fetch(`${baseUrl}/v1/addresses/${MOCK_ADDRESS_IDS.work}`, {
       method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
+      headers: offlineAuth({ 'content-type': 'application/json' }),
       body: JSON.stringify({ label: 'مكتب محدث' }),
     });
     assert.equal(response.status, 200);
@@ -134,13 +107,16 @@ test('DELETE /v1/addresses/:id soft-deletes an address', async () => {
   await withServer(async (baseUrl) => {
     const deleted = await fetch(`${baseUrl}/v1/addresses/${MOCK_ADDRESS_IDS.work}`, {
       method: 'DELETE',
+      headers: offlineAuth(),
     });
     assert.equal(deleted.status, 200);
 
-    const missing = await fetch(`${baseUrl}/v1/addresses/${MOCK_ADDRESS_IDS.work}`);
+    const missing = await fetch(`${baseUrl}/v1/addresses/${MOCK_ADDRESS_IDS.work}`, {
+      headers: offlineAuth(),
+    });
     assert.equal(missing.status, 404);
 
-    const listed = await fetch(`${baseUrl}/v1/addresses`);
+    const listed = await fetch(`${baseUrl}/v1/addresses`, { headers: offlineAuth() });
     const body = (await listed.json()) as { data: { items: Array<{ id: string }> } };
     assert.equal(body.data.items.length, 1);
     assert.equal(body.data.items[0]?.id, MOCK_ADDRESS_IDS.home);
@@ -151,7 +127,7 @@ test('POST /v1/addresses rejects invalid latitude', async () => {
   await withServer(async (baseUrl) => {
     const response = await fetch(`${baseUrl}/v1/addresses`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: offlineAuth({ 'content-type': 'application/json' }),
       body: JSON.stringify({
         label: 'Bad',
         line1: 'Street',
@@ -171,8 +147,17 @@ test('POST /v1/addresses rejects invalid latitude', async () => {
 
 test('other customer addresses are isolated from offline customer list', async () => {
   await withServer(async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/v1/addresses`);
+    const response = await fetch(`${baseUrl}/v1/addresses`, { headers: offlineAuth() });
     const body = (await response.json()) as { data: { items: Array<{ id: string }> } };
     assert.ok(body.data.items.every((item) => item.id !== MOCK_ADDRESS_IDS.otherCustomer));
+  });
+});
+
+test('other customer cannot read offline customer address by id', async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/addresses/${MOCK_ADDRESS_IDS.home}`, {
+      headers: TEST_AUTH_HEADERS.otherCustomer,
+    });
+    assert.equal(response.status, 404);
   });
 });

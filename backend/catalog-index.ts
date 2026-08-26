@@ -1,3 +1,13 @@
+export { CompleteRegistrationUseCase } from './modules/auth/application/use_cases/commands/complete_registration_use_case';
+export type { ICompleteRegistrationUseCase } from './modules/auth/application/use_cases/commands/i_complete_registration_use_case';
+export { GetCurrentUserUseCase } from './modules/auth/application/use_cases/queries/get_current_user_use_case';
+export type { IGetCurrentUserUseCase } from './modules/auth/application/use_cases/queries/i_get_current_user_use_case';
+export {
+  InMemoryAuthenticationRepository,
+} from './modules/auth/infrastructure/repositories/in_memory_authentication_repository';
+export {
+  FirestoreAuthenticationRepository,
+} from './modules/auth/infrastructure/repositories/firestore_authentication_repository';
 export { ListCategorysUseCase } from './modules/categories/application/use_cases/queries/list_categorys_use_case';
 export type { IListCategorysUseCase } from './modules/categories/application/use_cases/queries/i_list_categorys_use_case';
 export { toCategoryResponse } from './modules/categories/application/mappers/category_mapper';
@@ -40,9 +50,13 @@ export type { IGetLocationUseCase } from './modules/location/application/use_cas
 export { ListLocationsUseCase } from './modules/location/application/use_cases/queries/list_locations_use_case';
 export type { IListLocationsUseCase } from './modules/location/application/use_cases/queries/i_list_locations_use_case';
 export { toAddressResponse } from './modules/location/application/mappers/address_mapper';
+export type { ILocationRepository, ISavedAddressRepository, SavedAddressFilter } from './modules/location/domain/repositories/i_location_repository';
 export {
   createSeededSavedAddressRepository,
   InMemorySavedAddressRepository,
   MOCK_ADDRESS_IDS,
   MOCK_ADDRESS_USER_IDS,
 } from './modules/location/infrastructure/repositories/in_memory_saved_address_repository';
+export {
+  FirestoreSavedAddressRepository,
+} from './modules/location/infrastructure/repositories/firestore_saved_address_repository';

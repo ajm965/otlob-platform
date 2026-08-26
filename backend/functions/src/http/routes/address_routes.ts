@@ -1,13 +1,6 @@
-import type { NextFunction, Request, Response } from 'express';
-import type { Express } from 'express';
-import type {
-  ICreateLocationUseCase,
-  IDeleteLocationUseCase,
-  IGetLocationUseCase,
-  IListLocationsUseCase,
-  IUpdateLocationUseCase,
-} from '@otlob/backend';
-import { MOCK_CUSTOMER_IDS } from '@otlob/backend';
+import type { NextFunction, Request, Response, IRouter } from 'express';
+import type { ICreateLocationUseCase, IDeleteLocationUseCase, IGetLocationUseCase, IListLocationsUseCase, IUpdateLocationUseCase } from '@otlob/backend';
+import { requireAuthenticatedPrincipal } from '../auth/require_auth';
 import { successEnvelope } from '../envelopes';
 import { asPlatformRequest } from '../platform_request';
 
@@ -22,10 +15,11 @@ export interface AddressRouteDependencies {
   readonly deleteAddress: IDeleteLocationUseCase;
 }
 
-export function registerAddressRoutes(app: Express, deps: AddressRouteDependencies): void {
+export function registerAddressRoutes(app: IRouter, deps: AddressRouteDependencies): void {
   const listAddresses = handle(async (req, res) => {
+    const principal = requireAuthenticatedPrincipal(req);
     const result = await deps.listAddresses.execute({
-      userId: MOCK_CUSTOMER_IDS.offline,
+      userId: principal.uid,
       cursor: queryString(req.query.pageToken),
       pageSize: queryNumber(req.query.pageSize),
       marketId: KSA_MARKET_ID,
@@ -35,9 +29,10 @@ export function registerAddressRoutes(app: Express, deps: AddressRouteDependenci
   });
 
   const createAddress = handle(async (req, res) => {
+    const principal = requireAuthenticatedPrincipal(req);
     const body = asRecord(req.body);
     const created = await deps.createAddress.execute({
-      userId: MOCK_CUSTOMER_IDS.offline,
+      userId: principal.uid,
       label: asString(body.label),
       line1: asString(body.line1),
       line2: asOptionalString(body.line2),
@@ -53,19 +48,21 @@ export function registerAddressRoutes(app: Express, deps: AddressRouteDependenci
   });
 
   const getAddress = handle(async (req, res) => {
+    const principal = requireAuthenticatedPrincipal(req);
     const address = await deps.getAddress.execute({
       id: String(req.params.addressId ?? ''),
-      userId: MOCK_CUSTOMER_IDS.offline,
+      userId: principal.uid,
     });
     res.status(200).json(successEnvelope(address));
   });
 
   const updateAddress = handle(async (req, res) => {
+    const principal = requireAuthenticatedPrincipal(req);
     const body = asRecord(req.body);
     const updated = await deps.updateAddress.execute({
       id: String(req.params.addressId ?? ''),
       payload: {
-        userId: MOCK_CUSTOMER_IDS.offline,
+        userId: principal.uid,
         label: asOptionalString(body.label),
         line1: asOptionalString(body.line1),
         line2: body.line2 === undefined ? undefined : asOptionalString(body.line2),
@@ -81,9 +78,10 @@ export function registerAddressRoutes(app: Express, deps: AddressRouteDependenci
   });
 
   const deleteAddress = handle(async (req, res) => {
+    const principal = requireAuthenticatedPrincipal(req);
     const deleted = await deps.deleteAddress.execute({
       id: String(req.params.addressId ?? ''),
-      userId: MOCK_CUSTOMER_IDS.offline,
+      userId: principal.uid,
     });
     res.status(200).json(successEnvelope(deleted));
   });

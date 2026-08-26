@@ -14,6 +14,11 @@ export interface ProcessEnvironment {
   readonly GCLOUD_PROJECT?: string;
   readonly GCP_PROJECT?: string;
   readonly FIREBASE_CONFIG?: string;
+  readonly OTLB_ADDRESS_REPOSITORY?: string;
+  readonly OTLB_AUTH_VERIFIER?: string;
+  readonly K_SERVICE?: string;
+  readonly FUNCTION_TARGET?: string;
+  readonly FUNCTIONS_EMULATOR?: string;
 }
 
 const ENVIRONMENTS: readonly AppEnvironment[] = ['development', 'staging', 'production'];

@@ -132,7 +132,7 @@ test('list rejects an undocumented request status enum', async () => {
 test('get requires requestId', async () => {
   const { get } = seededUseCases();
   await assert.rejects(
-    () => get.execute({ id: '   ' }),
+    () => get.execute({ id: '   ', customerId: MOCK_CUSTOMER_IDS.offline }),
     (error: unknown) => error instanceof RequestFailure && error.code === 'validation_failed',
   );
 });
@@ -184,7 +184,7 @@ test('create resolves addressId to address location without storing addressId', 
   assert.deepEqual(created.location, { latitude: 24.7136, longitude: 46.6753 });
   assert.equal('addressId' in created, false);
 
-  const loaded = await get.execute({ id: created.id });
+  const loaded = await get.execute({ id: created.id, customerId: MOCK_CUSTOMER_IDS.offline });
   assert.deepEqual(loaded.location, { latitude: 24.7136, longitude: 46.6753 });
   assert.equal('addressId' in loaded, false);
 });
@@ -293,7 +293,7 @@ test('create persists a valid location as GeoPoint coordinates', async () => {
 
   assert.deepEqual(created.location, { latitude: 24.7, longitude: 46.7 });
 
-  const loaded = await get.execute({ id: created.id });
+  const loaded = await get.execute({ id: created.id, customerId: MOCK_CUSTOMER_IDS.offline });
   assert.deepEqual(loaded.location, { latitude: 24.7, longitude: 46.7 });
 });
 

@@ -219,7 +219,7 @@ PUT /admin/services/{serviceId}
 
 ## 5. Addresses APIs
 
-All address routes are scoped to the offline customer (`offline-customer`) until authentication is enabled.
+All address routes require Bearer auth. Data is scoped to the authenticated Firebase UID (`customerId`).
 
 ### 5.1 List my addresses
 
@@ -237,7 +237,7 @@ GET /v1/addresses
         "id": "addr-001",
         "marketId": "sa",
         "countryCode": "SA",
-        "userId": "offline-customer",
+        "userId": "<firebase-uid>",
         "label": "المنزل",
         "line1": "حي النرجس، شارع الأمير سلطان",
         "line2": null,
@@ -352,7 +352,7 @@ Persistable write fields today: `serviceId`, `description`, `preferredTimeStart`
 }
 ```
 
-`addressId` is looked up from the caller's saved addresses (`offline-customer` in this sprint). The address `location` is copied onto `ServiceRequest.location`. **`addressId` is not stored** on the request aggregate and does not appear in `RequestResponse`.
+`addressId` is looked up from the caller's saved addresses (scoped to the authenticated Firebase UID). The address `location` is copied onto `ServiceRequest.location`. **`addressId` is not stored** on the request aggregate and does not appear in `RequestResponse`.
 
 **Option B — direct coordinates (backward compatible):**
 

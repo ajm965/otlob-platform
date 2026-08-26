@@ -10,6 +10,9 @@ export interface LogContext {
   readonly httpMethod?: string;
   readonly path?: string;
   readonly stack?: string;
+  readonly addressRepository?: string;
+  readonly authRepository?: string;
+  readonly authVerifier?: string;
 }
 
 export interface Logger {

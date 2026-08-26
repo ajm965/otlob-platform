@@ -2,6 +2,7 @@ export const tokens = {
   config: Symbol('AppConfig'),
   logger: Symbol('Logger'),
   firebaseApp: Symbol('FirebaseApp'),
+  idTokenVerifier: Symbol('IdTokenVerifier'),
   listCategoriesUseCase: Symbol('ListCategoriesUseCase'),
   listServicesUseCase: Symbol('ListServicesUseCase'),
   getServiceUseCase: Symbol('GetServiceUseCase'),
@@ -13,4 +14,6 @@ export const tokens = {
   createAddressUseCase: Symbol('CreateAddressUseCase'),
   updateAddressUseCase: Symbol('UpdateAddressUseCase'),
   deleteAddressUseCase: Symbol('DeleteAddressUseCase'),
+  completeRegistrationUseCase: Symbol('CompleteRegistrationUseCase'),
+  getCurrentUserUseCase: Symbol('GetCurrentUserUseCase'),
 } as const;

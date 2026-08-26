@@ -1,7 +1,6 @@
-import type { NextFunction, Request, Response } from 'express';
-import type { Express } from 'express';
+import type { NextFunction, Request, Response, IRouter } from 'express';
 import type { ICreateRequestUseCase, IGetRequestUseCase, IListRequestsUseCase } from '@otlob/backend';
-import { MOCK_CUSTOMER_IDS } from '@otlob/backend';
+import { requireAuthenticatedPrincipal } from '../auth/require_auth';
 import { successEnvelope } from '../envelopes';
 import { asPlatformRequest } from '../platform_request';
 
@@ -14,11 +13,12 @@ export interface RequestRouteDependencies {
   readonly listRequests: IListRequestsUseCase;
 }
 
-export function registerRequestRoutes(app: Express, deps: RequestRouteDependencies): void {
+export function registerRequestRoutes(app: IRouter, deps: RequestRouteDependencies): void {
   const createRequest = handle(async (req, res) => {
+    const principal = requireAuthenticatedPrincipal(req);
     const body = asRecord(req.body);
     const created = await deps.createRequest.execute({
-      customerId: MOCK_CUSTOMER_IDS.offline,
+      customerId: principal.uid,
       serviceId: asString(body.serviceId),
       description: asString(body.description),
       preferredTimeStart: asOptionalIso(body.preferredTimeStart),
@@ -36,8 +36,9 @@ export function registerRequestRoutes(app: Express, deps: RequestRouteDependenci
   });
 
   const listRequests = handle(async (req, res) => {
+    const principal = requireAuthenticatedPrincipal(req);
     const result = await deps.listRequests.execute({
-      customerId: MOCK_CUSTOMER_IDS.offline,
+      customerId: principal.uid,
       status: queryString(req.query.status),
       cursor: queryString(req.query.pageToken),
       pageSize: queryNumber(req.query.pageSize),
@@ -48,7 +49,11 @@ export function registerRequestRoutes(app: Express, deps: RequestRouteDependenci
   });
 
   const getRequest = handle(async (req, res) => {
-    const request = await deps.getRequest.execute({ id: String(req.params.requestId ?? '') });
+    const principal = requireAuthenticatedPrincipal(req);
+    const request = await deps.getRequest.execute({
+      id: String(req.params.requestId ?? ''),
+      customerId: principal.uid,
+    });
     res.status(200).json(successEnvelope(request));
   });
 

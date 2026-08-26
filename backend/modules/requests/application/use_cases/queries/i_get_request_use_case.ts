@@ -1,5 +1,9 @@
-import type { EntityIdDto, IUseCase } from '@otlob/core';
+import type { IUseCase } from '@otlob/core';
 import type { RequestResponse } from '../../dto';
 
-/** Contract only; no retrieval behavior is implemented. */
-export interface IGetRequestUseCase extends IUseCase<EntityIdDto, RequestResponse> {}
+export interface GetRequestUseCaseInput {
+  readonly id: string;
+  readonly customerId: string;
+}
+
+export interface IGetRequestUseCase extends IUseCase<GetRequestUseCaseInput, RequestResponse> {}

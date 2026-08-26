@@ -2,56 +2,12 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { AddressInfo } from 'node:net';
 import { test } from 'node:test';
-import {
-  CreateRequestUseCase,
-  GetRequestUseCase,
-  GetServiceUseCase,
-  ListCategorysUseCase,
-  ListRequestsUseCase,
-  ListServicesUseCase,
-  MOCK_REQUEST_IDS,
-  createSeededCategoryRepository,
-  createSeededRequestRepository,
-  createSeededSavedAddressRepository,
-  createSeededServiceRepository,
-  CreateLocationUseCase,
-  DeleteLocationUseCase,
-  GetLocationUseCase,
-  ListLocationsUseCase,
-  UpdateLocationUseCase,
-} from '@otlob/backend';
-import { loadAppConfig } from '../../config/app_config';
-import { Container } from '../../di/container';
-import { tokens } from '../../di/tokens';
-import { createHttpApp } from '../app';
-import { StructuredLogger } from '../../infrastructure/logging/structured_logger';
-
-function createRequestApp() {
-  const config = loadAppConfig({ FIREBASE_PROJECT_ID: 'otlob-test', OTLB_ENV: 'development' });
-  const container = new Container();
-  const requestRepository = createSeededRequestRepository();
-  const addressRepository = createSeededSavedAddressRepository();
-  container.register(tokens.config, config);
-  container.register(tokens.logger, new StructuredLogger(config));
-  container.register(tokens.listCategoriesUseCase, new ListCategorysUseCase(createSeededCategoryRepository()));
-  container.register(tokens.listServicesUseCase, new ListServicesUseCase(createSeededServiceRepository()));
-  container.register(tokens.getServiceUseCase, new GetServiceUseCase(createSeededServiceRepository()));
-  container.register(
-    tokens.createRequestUseCase,
-    new CreateRequestUseCase(requestRepository, addressRepository),
-  );
-  container.register(tokens.getRequestUseCase, new GetRequestUseCase(requestRepository));
-  container.register(tokens.listRequestsUseCase, new ListRequestsUseCase(requestRepository));
-  container.register(tokens.listAddressesUseCase, new ListLocationsUseCase(addressRepository));
-  container.register(tokens.getAddressUseCase, new GetLocationUseCase(addressRepository));
-  container.register(tokens.createAddressUseCase, new CreateLocationUseCase(addressRepository));
-  container.register(tokens.updateAddressUseCase, new UpdateLocationUseCase(addressRepository));
-  container.register(tokens.deleteAddressUseCase, new DeleteLocationUseCase(addressRepository));
-  return createHttpApp(container);
-}
+import { MOCK_REQUEST_IDS } from '@otlob/backend';
+import { TEST_AUTH_HEADERS } from '../auth/test_auth';
+import { createTestHttpApp } from '../test/test_http_container';
 
 async function withServer(run: (baseUrl: string) => Promise<void>): Promise<void> {
-  const server = http.createServer(createRequestApp());
+  const server = http.createServer(createTestHttpApp());
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
   try {
@@ -61,11 +17,26 @@ async function withServer(run: (baseUrl: string) => Promise<void>): Promise<void
   }
 }
 
+function offlineAuth(extra?: Record<string, string>): Record<string, string> {
+  return { ...TEST_AUTH_HEADERS.offlineCustomer, ...extra };
+}
+
+test('POST /v1/requests returns 401 without bearer token', async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/requests`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ serviceId: 'pipe-repair', description: 'No auth' }),
+    });
+    assert.equal(response.status, 401);
+  });
+});
+
 test('POST /v1/requests creates a deterministic draft from supported fields only', async () => {
   await withServer(async (baseUrl) => {
     const created = await fetch(`${baseUrl}/v1/requests`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: offlineAuth({ 'content-type': 'application/json' }),
       body: JSON.stringify({
         serviceId: 'pipe-repair',
         description: 'Kitchen leak',
@@ -82,7 +53,7 @@ test('POST /v1/requests creates a deterministic draft from supported fields only
     assert.equal(createdBody.data.description, 'Kitchen leak');
     assert.equal(createdBody.data.location, null);
 
-    const loaded = await fetch(`${baseUrl}/v1/requests/req-004`);
+    const loaded = await fetch(`${baseUrl}/v1/requests/req-004`, { headers: offlineAuth() });
     assert.equal(loaded.status, 200);
     const loadedBody = (await loaded.json()) as { data: { id: string } };
     assert.equal(loadedBody.data.id, 'req-004');
@@ -107,7 +78,7 @@ test('POST /v1/requests rejects documented-but-unmapped fields and does not pers
     for (const testCase of cases) {
       const response = await fetch(`${baseUrl}/v1/requests`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: offlineAuth({ 'content-type': 'application/json' }),
         body: JSON.stringify(testCase.body),
       });
       assert.equal(response.status, 400, testCase.field);
@@ -118,7 +89,7 @@ test('POST /v1/requests rejects documented-but-unmapped fields and does not pers
       assert.equal(body.error.details.fields[0]?.field, testCase.field);
     }
 
-    const listed = await fetch(`${baseUrl}/v1/requests`);
+    const listed = await fetch(`${baseUrl}/v1/requests`, { headers: offlineAuth() });
     assert.equal(listed.status, 200);
     const listedBody = (await listed.json()) as { data: { items: Array<{ id: string }> } };
     assert.deepEqual(
@@ -126,14 +97,14 @@ test('POST /v1/requests rejects documented-but-unmapped fields and does not pers
       [MOCK_REQUEST_IDS.draftMine, MOCK_REQUEST_IDS.openMine],
     );
 
-    const created = await fetch(`${baseUrl}/v1/requests/req-004`);
+    const created = await fetch(`${baseUrl}/v1/requests/req-004`, { headers: offlineAuth() });
     assert.equal(created.status, 404);
   });
 });
 
 test('GET /v1/requests lists only the offline customer requests', async () => {
   await withServer(async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/v1/requests`);
+    const response = await fetch(`${baseUrl}/v1/requests`, { headers: offlineAuth() });
     assert.equal(response.status, 200);
     const body = (await response.json()) as {
       data: { items: Array<{ id: string; customerId: string }>; nextPageToken: string | null };
@@ -150,33 +121,36 @@ test('GET /v1/requests lists only the offline customer requests', async () => {
 
 test('GET /v1/requests?status=draft filters and undocumented routes stay unregistered', async () => {
   await withServer(async (baseUrl) => {
-    const drafts = await fetch(`${baseUrl}/v1/requests?status=draft`);
+    const drafts = await fetch(`${baseUrl}/v1/requests?status=draft`, { headers: offlineAuth() });
     assert.equal(drafts.status, 200);
     const draftsBody = (await drafts.json()) as { data: { items: Array<{ id: string }> } };
     assert.equal(draftsBody.data.items.length, 1);
     assert.equal(draftsBody.data.items[0]?.id, MOCK_REQUEST_IDS.draftMine);
 
-    const invalid = await fetch(`${baseUrl}/v1/requests?status=pending`);
+    const invalid = await fetch(`${baseUrl}/v1/requests?status=pending`, { headers: offlineAuth() });
     assert.equal(invalid.status, 400);
     const invalidBody = (await invalid.json()) as { error: { code: string } };
     assert.equal(invalidBody.error.code, 'validation_failed');
 
-    const publish = await fetch(`${baseUrl}/v1/requests/${MOCK_REQUEST_IDS.draftMine}/publish`, { method: 'POST' });
+    const publish = await fetch(`${baseUrl}/v1/requests/${MOCK_REQUEST_IDS.draftMine}/publish`, {
+      method: 'POST',
+      headers: offlineAuth(),
+    });
     assert.equal(publish.status, 404);
 
     const nearby = await fetch(`${baseUrl}/v1/provider/requests/nearby`);
-    assert.equal(nearby.status, 404);
+    assert.equal(nearby.status, 401);
   });
 });
 
 test('GET /requests/:id returns 404 for unknown ids and documented path is registered', async () => {
   await withServer(async (baseUrl) => {
-    const missing = await fetch(`${baseUrl}/requests/missing-request`);
+    const missing = await fetch(`${baseUrl}/requests/missing-request`, { headers: offlineAuth() });
     assert.equal(missing.status, 404);
     const body = (await missing.json()) as { error: { code: string } };
     assert.equal(body.error.code, 'not_found');
 
-    const listed = await fetch(`${baseUrl}/requests`);
+    const listed = await fetch(`${baseUrl}/requests`, { headers: offlineAuth() });
     assert.equal(listed.status, 200);
   });
 });
@@ -185,7 +159,7 @@ test('POST /v1/requests without serviceId returns validation_failed', async () =
   await withServer(async (baseUrl) => {
     const response = await fetch(`${baseUrl}/v1/requests`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: offlineAuth({ 'content-type': 'application/json' }),
       body: JSON.stringify({ description: 'No service' }),
     });
     assert.equal(response.status, 400);
@@ -198,7 +172,7 @@ test('POST /v1/requests persists a valid location', async () => {
   await withServer(async (baseUrl) => {
     const created = await fetch(`${baseUrl}/v1/requests`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: offlineAuth({ 'content-type': 'application/json' }),
       body: JSON.stringify({
         serviceId: 'pipe-repair',
         description: 'Leak with location',
@@ -212,7 +186,7 @@ test('POST /v1/requests persists a valid location', async () => {
     assert.equal(createdBody.data.id, 'req-004');
     assert.deepEqual(createdBody.data.location, { latitude: 24.7, longitude: 46.7 });
 
-    const loaded = await fetch(`${baseUrl}/v1/requests/req-004`);
+    const loaded = await fetch(`${baseUrl}/v1/requests/req-004`, { headers: offlineAuth() });
     assert.equal(loaded.status, 200);
     const loadedBody = (await loaded.json()) as {
       data: { location: { latitude: number; longitude: number } | null };
@@ -225,7 +199,7 @@ test('POST /v1/requests rejects invalid latitude and longitude', async () => {
   await withServer(async (baseUrl) => {
     const latitudeResponse = await fetch(`${baseUrl}/v1/requests`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: offlineAuth({ 'content-type': 'application/json' }),
       body: JSON.stringify({
         serviceId: 'pipe-repair',
         description: 'Bad latitude',
@@ -241,7 +215,7 @@ test('POST /v1/requests rejects invalid latitude and longitude', async () => {
 
     const longitudeResponse = await fetch(`${baseUrl}/v1/requests`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: offlineAuth({ 'content-type': 'application/json' }),
       body: JSON.stringify({
         serviceId: 'pipe-repair',
         description: 'Bad longitude',
@@ -261,7 +235,7 @@ test('POST /v1/requests resolves addressId to location without storing addressId
   await withServer(async (baseUrl) => {
     const created = await fetch(`${baseUrl}/v1/requests`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: offlineAuth({ 'content-type': 'application/json' }),
       body: JSON.stringify({
         serviceId: 'pipe-repair',
         description: 'Leak via saved address',
@@ -280,7 +254,7 @@ test('POST /v1/requests resolves addressId to location without storing addressId
     assert.deepEqual(createdBody.data.location, { latitude: 24.7136, longitude: 46.6753 });
     assert.equal('addressId' in createdBody.data, false);
 
-    const loaded = await fetch(`${baseUrl}/v1/requests/req-004`);
+    const loaded = await fetch(`${baseUrl}/v1/requests/req-004`, { headers: offlineAuth() });
     assert.equal(loaded.status, 200);
     const loadedBody = (await loaded.json()) as {
       data: { location: { latitude: number; longitude: number } | null; addressId?: unknown };
@@ -294,7 +268,7 @@ test('POST /v1/requests rejects addressId and location together', async () => {
   await withServer(async (baseUrl) => {
     const response = await fetch(`${baseUrl}/v1/requests`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: offlineAuth({ 'content-type': 'application/json' }),
       body: JSON.stringify({
         serviceId: 'pipe-repair',
         description: 'Conflict',
@@ -316,11 +290,28 @@ test('POST /v1/requests returns not_found for unknown addressId', async () => {
   await withServer(async (baseUrl) => {
     const response = await fetch(`${baseUrl}/v1/requests`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: offlineAuth({ 'content-type': 'application/json' }),
       body: JSON.stringify({
         serviceId: 'pipe-repair',
         description: 'Missing address',
         addressId: 'addr-missing',
+      }),
+    });
+    assert.equal(response.status, 404);
+    const body = (await response.json()) as { error: { code: string } };
+    assert.equal(body.error.code, 'not_found');
+  });
+});
+
+test('POST /v1/requests returns not_found when addressId belongs to another customer', async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/requests`, {
+      method: 'POST',
+      headers: offlineAuth({ 'content-type': 'application/json' }),
+      body: JSON.stringify({
+        serviceId: 'pipe-repair',
+        description: 'Other customer address',
+        addressId: 'addr-003',
       }),
     });
     assert.equal(response.status, 404);

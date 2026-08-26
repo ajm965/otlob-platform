@@ -34,7 +34,7 @@ test('create request assigns a deterministic id and lands in draft', async () =>
   assert.equal(created.customerId, MOCK_CUSTOMER_IDS.offline);
   assert.equal(created.location, null);
 
-  const loaded = await get.execute({ id: 'req-004' });
+  const loaded = await get.execute({ id: 'req-004', customerId: MOCK_CUSTOMER_IDS.offline });
   assert.equal(loaded.description, 'New leak under sink');
 });
 
@@ -80,10 +80,10 @@ test('list customer requests excludes other customers and can filter status', as
 
 test('get request returns a deterministic item and not_found for unknown ids', async () => {
   const { get } = seededUseCases();
-  const found = await get.execute({ id: MOCK_REQUEST_IDS.openMine });
+  const found = await get.execute({ id: MOCK_REQUEST_IDS.openMine, customerId: MOCK_CUSTOMER_IDS.offline });
   assert.equal(found.serviceId, 'ac-gas-refill');
   await assert.rejects(
-    () => get.execute({ id: 'missing-request' }),
+    () => get.execute({ id: 'missing-request', customerId: MOCK_CUSTOMER_IDS.offline }),
     (error: unknown) => error instanceof RequestFailure && error.code === 'not_found',
   );
 });
