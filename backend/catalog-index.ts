@@ -28,17 +28,24 @@ export {
 } from './modules/services/infrastructure/repositories/in_memory_service_repository';
 export { CreateRequestUseCase } from './modules/requests/application/use_cases/commands/create_request_use_case';
 export type { ICreateRequestUseCase } from './modules/requests/application/use_cases/commands/i_create_request_use_case';
+export { PublishRequestUseCase } from './modules/requests/application/use_cases/commands/publish_request_use_case';
+export type {
+  IPublishRequestUseCase,
+  PublishRequestUseCaseInput,
+} from './modules/requests/application/use_cases/commands/i_publish_request_use_case';
 export { GetRequestUseCase } from './modules/requests/application/use_cases/queries/get_request_use_case';
 export type { IGetRequestUseCase } from './modules/requests/application/use_cases/queries/i_get_request_use_case';
 export { ListRequestsUseCase } from './modules/requests/application/use_cases/queries/list_requests_use_case';
 export type { IListRequestsUseCase } from './modules/requests/application/use_cases/queries/i_list_requests_use_case';
 export { toRequestResponse } from './modules/requests/application/mappers/request_mapper';
+export type { IRequestRepository, IServiceRequestRepository, ServiceRequestFilter } from './modules/requests/domain/repositories/i_requests_repository';
 export {
   createSeededRequestRepository,
   InMemoryRequestRepository,
   MOCK_CUSTOMER_IDS,
   MOCK_REQUEST_IDS,
 } from './modules/requests/infrastructure/repositories/in_memory_request_repository';
+export { FirestoreRequestRepository } from './modules/requests/infrastructure/repositories/firestore_request_repository';
 export { CreateLocationUseCase } from './modules/location/application/use_cases/commands/create_location_use_case';
 export type { ICreateLocationUseCase } from './modules/location/application/use_cases/commands/i_create_location_use_case';
 export { UpdateLocationUseCase } from './modules/location/application/use_cases/commands/update_location_use_case';

@@ -136,7 +136,9 @@ test('GET /v1/requests?status=draft filters and undocumented routes stay unregis
       method: 'POST',
       headers: offlineAuth(),
     });
-    assert.equal(publish.status, 404);
+    assert.equal(publish.status, 400);
+    const publishBody = (await publish.json()) as { error: { code: string } };
+    assert.equal(publishBody.error.code, 'validation_failed');
 
     const nearby = await fetch(`${baseUrl}/v1/provider/requests/nearby`);
     assert.equal(nearby.status, 401);
@@ -317,5 +319,91 @@ test('POST /v1/requests returns not_found when addressId belongs to another cust
     assert.equal(response.status, 404);
     const body = (await response.json()) as { error: { code: string } };
     assert.equal(body.error.code, 'not_found');
+  });
+});
+
+test('POST /v1/requests/:requestId/publish returns 401 without bearer token', async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/requests/${MOCK_REQUEST_IDS.draftMine}/publish`, {
+      method: 'POST',
+    });
+    assert.equal(response.status, 401);
+  });
+});
+
+test('POST /v1/requests/:requestId/publish opens a draft with location', async () => {
+  await withServer(async (baseUrl) => {
+    const created = await fetch(`${baseUrl}/v1/requests`, {
+      method: 'POST',
+      headers: offlineAuth({ 'content-type': 'application/json' }),
+      body: JSON.stringify({
+        serviceId: 'pipe-repair',
+        description: 'Publish me',
+        location: { latitude: 24.71, longitude: 46.67 },
+      }),
+    });
+    assert.equal(created.status, 201);
+    const createdBody = (await created.json()) as { data: { id: string; status: string } };
+    assert.equal(createdBody.data.status, 'draft');
+
+    const published = await fetch(`${baseUrl}/v1/requests/${createdBody.data.id}/publish`, {
+      method: 'POST',
+      headers: offlineAuth(),
+    });
+    assert.equal(published.status, 200);
+    const publishedBody = (await published.json()) as { data: { id: string; status: string } };
+    assert.equal(publishedBody.data.id, createdBody.data.id);
+    assert.equal(publishedBody.data.status, 'open');
+
+    const again = await fetch(`${baseUrl}/v1/requests/${createdBody.data.id}/publish`, {
+      method: 'POST',
+      headers: offlineAuth(),
+    });
+    assert.equal(again.status, 200);
+    const againBody = (await again.json()) as { data: { status: string } };
+    assert.equal(againBody.data.status, 'open');
+  });
+});
+
+test('POST /v1/requests/:requestId/publish resolves addressId then opens request', async () => {
+  await withServer(async (baseUrl) => {
+    const created = await fetch(`${baseUrl}/v1/requests`, {
+      method: 'POST',
+      headers: offlineAuth({ 'content-type': 'application/json' }),
+      body: JSON.stringify({
+        serviceId: 'pipe-repair',
+        description: 'Publish via address',
+        addressId: 'addr-001',
+      }),
+    });
+    assert.equal(created.status, 201);
+    const createdBody = (await created.json()) as { data: { id: string } };
+
+    const published = await fetch(`${baseUrl}/v1/requests/${createdBody.data.id}/publish`, {
+      method: 'POST',
+      headers: offlineAuth(),
+    });
+    assert.equal(published.status, 200);
+    const publishedBody = (await published.json()) as {
+      data: { status: string; location: { latitude: number; longitude: number } | null };
+    };
+    assert.equal(publishedBody.data.status, 'open');
+    assert.deepEqual(publishedBody.data.location, { latitude: 24.7136, longitude: 46.6753 });
+  });
+});
+
+test('POST /v1/requests/:requestId/publish returns not_found for unknown or other customer requests', async () => {
+  await withServer(async (baseUrl) => {
+    const missing = await fetch(`${baseUrl}/v1/requests/missing-request/publish`, {
+      method: 'POST',
+      headers: offlineAuth(),
+    });
+    assert.equal(missing.status, 404);
+
+    const other = await fetch(`${baseUrl}/v1/requests/${MOCK_REQUEST_IDS.openOther}/publish`, {
+      method: 'POST',
+      headers: offlineAuth(),
+    });
+    assert.equal(other.status, 404);
   });
 });

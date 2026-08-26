@@ -4,6 +4,7 @@ import {
   CreateLocationUseCase,
   DeleteLocationUseCase,
   FirestoreAuthenticationRepository,
+  FirestoreRequestRepository,
   FirestoreSavedAddressRepository,
   GetCurrentUserUseCase,
   GetLocationUseCase,
@@ -14,18 +15,21 @@ import {
   ListLocationsUseCase,
   ListRequestsUseCase,
   ListServicesUseCase,
+  PublishRequestUseCase,
   UpdateLocationUseCase,
   createSeededCategoryRepository,
   createSeededRequestRepository,
   createSeededSavedAddressRepository,
   createSeededServiceRepository,
   type ILocationRepository,
+  type IRequestRepository,
 } from '@otlob/backend';
 import { loadAppConfig, type AppConfig } from './config/app_config';
 import {
   readAddressRepositoryMode,
   readAuthRepositoryMode,
   readAuthVerifierMode,
+  readRequestRepositoryMode,
 } from './config/runtime_modes';
 import { Container } from './di/container';
 import { tokens } from './di/tokens';
@@ -48,7 +52,7 @@ export function createCompositionRoot(env: NodeJS.ProcessEnv = process.env): Com
 
   const categoryRepository = createSeededCategoryRepository();
   const serviceRepository = createSeededServiceRepository();
-  const requestRepository = createSeededRequestRepository();
+  const requestRepository = createRequestRepository(env, firestore);
   const addressRepository = createAddressRepository(env, firestore);
   const authenticationRepository =
     readAuthRepositoryMode(env) === 'firestore'
@@ -73,6 +77,7 @@ export function createCompositionRoot(env: NodeJS.ProcessEnv = process.env): Com
   );
   container.register(tokens.getRequestUseCase, new GetRequestUseCase(requestRepository));
   container.register(tokens.listRequestsUseCase, new ListRequestsUseCase(requestRepository));
+  container.register(tokens.publishRequestUseCase, new PublishRequestUseCase(requestRepository));
   container.register(tokens.listAddressesUseCase, new ListLocationsUseCase(addressRepository));
   container.register(tokens.getAddressUseCase, new GetLocationUseCase(addressRepository));
   container.register(tokens.createAddressUseCase, new CreateLocationUseCase(addressRepository));
@@ -89,6 +94,7 @@ export function createCompositionRoot(env: NodeJS.ProcessEnv = process.env): Com
     action: 'bootstrap',
     addressRepository: readAddressRepositoryMode(env),
     authRepository: readAuthRepositoryMode(env),
+    requestRepository: readRequestRepositoryMode(env),
     authVerifier: readAuthVerifierMode(env),
   });
 
@@ -102,4 +108,13 @@ function createAddressRepository(
   return readAddressRepositoryMode(env) === 'firestore'
     ? new FirestoreSavedAddressRepository(firestore)
     : createSeededSavedAddressRepository();
+}
+
+function createRequestRepository(
+  env: NodeJS.ProcessEnv,
+  firestore: ReturnType<typeof getPlatformFirestore>,
+): IRequestRepository {
+  return readRequestRepositoryMode(env) === 'firestore'
+    ? new FirestoreRequestRepository(firestore)
+    : createSeededRequestRepository();
 }

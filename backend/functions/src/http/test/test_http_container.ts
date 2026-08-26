@@ -12,6 +12,7 @@ import {
   ListLocationsUseCase,
   ListRequestsUseCase,
   ListServicesUseCase,
+  PublishRequestUseCase,
   UpdateLocationUseCase,
   createSeededCategoryRepository,
   createSeededRequestRepository,
@@ -45,6 +46,7 @@ export function createTestHttpContainer(): Container {
   );
   container.register(tokens.getRequestUseCase, new GetRequestUseCase(requestRepository));
   container.register(tokens.listRequestsUseCase, new ListRequestsUseCase(requestRepository));
+  container.register(tokens.publishRequestUseCase, new PublishRequestUseCase(requestRepository));
   container.register(tokens.listAddressesUseCase, new ListLocationsUseCase(addressRepository));
   container.register(tokens.getAddressUseCase, new GetLocationUseCase(addressRepository));
   container.register(tokens.createAddressUseCase, new CreateLocationUseCase(addressRepository));

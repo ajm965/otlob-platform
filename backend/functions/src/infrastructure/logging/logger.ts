@@ -12,6 +12,7 @@ export interface LogContext {
   readonly stack?: string;
   readonly addressRepository?: string;
   readonly authRepository?: string;
+  readonly requestRepository?: string;
   readonly authVerifier?: string;
 }
 

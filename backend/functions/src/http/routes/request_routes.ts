@@ -1,5 +1,10 @@
 import type { NextFunction, Request, Response, IRouter } from 'express';
-import type { ICreateRequestUseCase, IGetRequestUseCase, IListRequestsUseCase } from '@otlob/backend';
+import type {
+  ICreateRequestUseCase,
+  IGetRequestUseCase,
+  IListRequestsUseCase,
+  IPublishRequestUseCase,
+} from '@otlob/backend';
 import { requireAuthenticatedPrincipal } from '../auth/require_auth';
 import { successEnvelope } from '../envelopes';
 import { asPlatformRequest } from '../platform_request';
@@ -11,6 +16,7 @@ export interface RequestRouteDependencies {
   readonly createRequest: ICreateRequestUseCase;
   readonly getRequest: IGetRequestUseCase;
   readonly listRequests: IListRequestsUseCase;
+  readonly publishRequest: IPublishRequestUseCase;
 }
 
 export function registerRequestRoutes(app: IRouter, deps: RequestRouteDependencies): void {
@@ -57,12 +63,23 @@ export function registerRequestRoutes(app: IRouter, deps: RequestRouteDependenci
     res.status(200).json(successEnvelope(request));
   });
 
+  const publishRequest = handle(async (req, res) => {
+    const principal = requireAuthenticatedPrincipal(req);
+    const published = await deps.publishRequest.execute({
+      requestId: String(req.params.requestId ?? ''),
+      customerId: principal.uid,
+    });
+    res.status(200).json(successEnvelope(published));
+  });
+
   app.post('/requests', createRequest);
   app.post('/v1/requests', createRequest);
   app.get('/requests', listRequests);
   app.get('/v1/requests', listRequests);
   app.get('/requests/:requestId', getRequest);
   app.get('/v1/requests/:requestId', getRequest);
+  app.post('/requests/:requestId/publish', publishRequest);
+  app.post('/v1/requests/:requestId/publish', publishRequest);
 }
 
 function sendList<T>(res: Response, items: readonly T[], nextCursor: string | null): void {

@@ -9,6 +9,7 @@ export const tokens = {
   createRequestUseCase: Symbol('CreateRequestUseCase'),
   getRequestUseCase: Symbol('GetRequestUseCase'),
   listRequestsUseCase: Symbol('ListRequestsUseCase'),
+  publishRequestUseCase: Symbol('PublishRequestUseCase'),
   listAddressesUseCase: Symbol('ListAddressesUseCase'),
   getAddressUseCase: Symbol('GetAddressUseCase'),
   createAddressUseCase: Symbol('CreateAddressUseCase'),

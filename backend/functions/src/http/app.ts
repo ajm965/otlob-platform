@@ -28,6 +28,7 @@ import type {
   IListLocationsUseCase,
   IListRequestsUseCase,
   IListServicesUseCase,
+  IPublishRequestUseCase,
   IUpdateLocationUseCase,
 } from '@otlob/backend';
 
@@ -49,6 +50,7 @@ export function createHttpApp(container: Container): Express {
   const createRequest = container.resolve<ICreateRequestUseCase>(tokens.createRequestUseCase);
   const getRequest = container.resolve<IGetRequestUseCase>(tokens.getRequestUseCase);
   const listRequests = container.resolve<IListRequestsUseCase>(tokens.listRequestsUseCase);
+  const publishRequest = container.resolve<IPublishRequestUseCase>(tokens.publishRequestUseCase);
   const listAddresses = container.resolve<IListLocationsUseCase>(tokens.listAddressesUseCase);
   const getAddress = container.resolve<IGetLocationUseCase>(tokens.getAddressUseCase);
   const createAddress = container.resolve<ICreateLocationUseCase>(tokens.createAddressUseCase);
@@ -66,7 +68,7 @@ export function createHttpApp(container: Container): Express {
   const protectedRouter = express.Router();
   protectedRouter.use(createAuthMiddleware(idTokenVerifier));
   registerAuthRoutes(protectedRouter, { completeRegistration, getCurrentUser });
-  registerRequestRoutes(protectedRouter, { createRequest, getRequest, listRequests });
+  registerRequestRoutes(protectedRouter, { createRequest, getRequest, listRequests, publishRequest });
   registerAddressRoutes(protectedRouter, {
     listAddresses,
     getAddress,
